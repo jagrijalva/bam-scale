@@ -1,10 +1,24 @@
+# Data and restricted research materials
+# Do not commit raw, processed, or derived individual-level survey data.
+data/
+*.rda
+*.RData
+*.RDataTmp
+*.rds
+*.csv
+*.dta
+*.sav
+*.por
+*.sas7bdat
+
+# Third-party documentation and local working notes
+# Official survey documentation should be linked from the original provider, not redistributed unless license-cleared.
+docs/
+scratch/
+
 # History files
 .Rhistory
 .Rapp.history
-
-# Session Data files
-.RData
-.RDataTmp
 
 # User-specific files
 .Ruserdata
@@ -47,3 +61,11 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+# Mac system files
+.DS_Store
+
+# Temporary files
+*.tmp
+*.temp
+*~
