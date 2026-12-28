@@ -1,117 +1,36 @@
-# BAM Preprocessing: Reproducibility Notes
+# How to use the earlier BAM analysis
 
-## Overview
+This folder documents a historical analysis of the 2006 Latino National Survey. It contains code only. The repository excludes the original survey, imputed respondent data, and saved cluster assignments.
 
-This folder contains the preprocessing pipeline for the Bicultural Acculturation Measure (BAM) analysis using the Latino National Survey (LNS) 2006 dataset.
+## Choose a workflow
 
-## File Structure
+1. **Starting with the original ICPSR survey.** Use [the standalone comparison](https://github.com/jagrijalva/acculturation-cluster). It passes the five completed indicators directly to the estimation code. The historical [Phase 1 outline](Phase_1_Preprocessing.qmd) records part of the earlier procedure and omits some recodes. Its chunks are disabled.
+2. **Checking the original groups.** Use the [saved-assignment check](https://github.com/jagrijalva/acculturation-pgi/blob/main/lns-2006.R) with an authorized copy of the study's preserved analytical file. The original four groups had 433, 705, 378 and 3,269 respondents. Use the numerical assignments in that file to reproduce group summaries.
+3. **Refitting the earlier comparison.** With a compatible processed input, follow the instructions below. This estimates new partitions. Neither matching the sample size nor using the same seed guarantees that a new fit assigns the same respondents to each group.
 
-```
-preprocessing/
-├── bam_preprocessing.qmd    # Documentation of preprocessing steps
-├── README.md                # This file
-└── data/
-    └── processed/
-        └── lns_with_clusters_k4.rda  # Canonical preprocessed data (USE THIS)
-```
+## Refit from a supplied input
 
-## Important: Reproducibility Limitations
-
-### Why Exact Replication Is Not Possible
-
-The preprocessing pipeline includes **Multiple Imputation by Chained Equations (MICE)** using Predictive Mean Matching (PMM). This method is inherently stochastic—even with identical seeds, results vary due to:
-
-1. **R version differences** — Random number generation algorithms change between versions
-2. **Package version differences** — The `mice` package implementation evolves
-3. **Platform differences** — ARM vs x86, macOS vs Linux vs Windows
-
-### What This Means
-
-| If you run... | You will get... |
-|---------------|-----------------|
-| `bam_preprocessing.qmd` | Different imputed values than the original |
-| GMM on freshly imputed data | Different cluster assignments |
-| GMM on preserved `lns_with_clusters_k4.rda` | **Identical** cluster assignments (ARI = 1.0) |
-
-## The Solution: Preserved Data Artifact
-
-The file `lns_with_clusters_k4.rda` contains:
-
-- **The exact imputed values** from the original September 2023 analysis
-- **The original cluster assignments** (`cluster_assignment_k4` column)
-- **All 27 variables** needed for downstream analysis
-
-This file is the **reproducibility artifact**. Using it guarantees:
-
-✓ Exact cluster sizes: 433 / 705 / 378 / 3,269  
-✓ ARI = 1.0 when re-fitting GMM with same parameters  
-✓ Identical downstream analyses  
-
-## How to Use
-
-### For Replication (Recommended)
+Use R, Quarto and XeLaTeX. In R, install the packages if needed.
 
 ```r
-# Load the preserved dataset
-load("data/processed/lns_with_clusters_k4.rda")
-
-# The clusters are already assigned
-table(lns_subset$cluster_assignment_k4)
-#   1    2    3    4 
-# 433  705  378 3269 
-
-# Use these for all downstream analyses
+install.packages(c("pacman", "tidyverse", "mclust", "cluster", "factoextra",
+                   "e1071", "dbscan", "fpc", "knitr", "rmarkdown"))
 ```
 
-### For Understanding the Pipeline
+Place exactly one authorized input in `data/processed/` or set the environment variable `BAM_INPUT` to its file path. The report recognizes three historical names, `lns_with_clusters_k4.rda`, `lns_clean.rda` and `clean_data.rda`. These filenames can refer to different data structures. The report checks for exactly one data frame named `lns_subset` or `lns_clean`, 4,785 rows, and five complete numeric indicators. A saved assignment column, when present, is tabulated separately from the new estimates.
 
-Review `bam_preprocessing.qmd` to understand:
-- How variables were recoded
-- Which variables were imputed
-- The MICE parameters used (m=5, maxit=20, method='pmm', seed=500)
+From the repository root run
 
-**Do not re-run the preprocessing** expecting identical results.
-
-## GMM Clustering Parameters
-
-For reference, the GMM was fit with:
-
-```r
-set.seed(2500)
-gmm <- Mclust(X_scaled, G = 4, modelNames = "EEV")
+```sh
+quarto render Phase_2_Comparative_Cluster_Analysis.qmd --to pdf
 ```
 
-Where:
-- `X_scaled` = scaled matrix of VARS5 (AMERICAN, CULTURAL_IDENTITY, KEEPSPAN, DISTINCT, LEARNENG)
-- `G = 4` = four clusters
-- `modelNames = "EEV"` = ellipsoidal, equal volume and shape
+The report standardizes AMERICAN, CULTURAL_IDENTITY, KEEPSPAN, DISTINCT and LEARNENG. It compares k-means, Gaussian mixtures, fuzzy c-means, Ward clustering and DBSCAN. The Gaussian mixtures use EEV covariance and seed 2500. Initializations and software versions can affect the fitted partition. Cluster numbers are arbitrary across fits. Keep the original assignments intact.
 
-## Cluster Interpretations
+The report produces a PDF without exporting respondent data or overwriting any assignment file. The scripts here cover the comparison only. They do not reproduce the working paper's bootstrap or cross-validation analyses.
 
-| Cluster | Label | n | Characteristics |
-|---------|-------|---|-----------------|
-| 1 | Culture Affirming | 433 | High cultural identity, moderate American identity, lower English emphasis |
-| 2 | Assimilationist | 705 | High American identity, lower cultural maintenance, high English emphasis |
-| 3 | Demicultural | 378 | Moderate identities, lowest Spanish maintenance, high distinctiveness |
-| 4 | Bicultural | 3,269 | High on both American and cultural identity, high language maintenance |
+## Sources
 
-## Data Source
-
-Latino National Survey, 2006  
-ICPSR Study 20862  
-https://www.icpsr.umich.edu/web/ICPSR/studies/20862
-
-## Original Analysis
-
-- **Date**: September 2023
-- **R Version**: ~4.1.x
-- **Platform**: macOS
-
-## Contact
-
-Jessala A. Grijalva  
-[Your institution/email if desired]
-
----
-
-*This README accompanies the BAM preprocessing documentation for the PGI/GitHub submission.*
+- [Latino National Survey, 2006, ICPSR 20862](https://www.icpsr.umich.edu/web/ICPSR/studies/20862)
+- [Working paper, version 2](https://doi.org/10.33774/apsa-2026-3lm69-v2)
+- [Harvard Dataverse record cited by the working paper](https://doi.org/10.7910/DVN/0ST9RC)

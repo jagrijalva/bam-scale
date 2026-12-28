@@ -21,7 +21,7 @@ This document describes the preprocessing steps applied to the Latino National S
 
 ::: {.callout-important}
 ## Reproducibility Note
-This script is provided for **documentation purposes only**. The multiple imputation step (MICE) produces stochastic results that vary across R versions and platforms. The canonical preprocessed dataset is preserved in `lns_with_clusters_k4.rda` and should be used for all downstream analyses.
+This historical outline omits some intermediate recodes. Its chunks are disabled. To run the five-indicator workflow from the original survey, use [Comparative cluster analysis](https://github.com/jagrijalva/acculturation-cluster). For the archived input and its limits, see [Preprocessing notes](Preprocessing%20README.md).
 :::
 
 ## Setup
@@ -207,6 +207,7 @@ names(lns_subset) <- gsub("_num", "", names(lns_subset))
 ## Step 6: Save Preprocessed Data
 
 ```{r save}
+dir.create("data/processed", recursive = TRUE, showWarnings = FALSE)
 save(lns_subset, file = "data/processed/lns_clean.rda")
 ```
 
@@ -238,4 +239,4 @@ The original preprocessing was conducted in **September 2023** with:
 - mice package version at that time
 - Platform: macOS
 
-*For reproducible results, use the preserved `lns_with_clusters_k4.rda` file.*
+*The original assignment counts refer to the preserved partition. Survey microdata and assignment files are excluded from GitHub.*

@@ -1,12 +1,16 @@
 ---
 title: "Phase 2 - Comparative Cluster Analysis"
 author: "Jessala A. Grijalva"
-format: pdf
+format:
+  pdf:
+    pdf-engine: xelatex
 execute:
   echo: false
   warning: false
   message: false
 ---
+
+This report refits the comparison models on a supplied input. It leaves the preserved assignments unchanged. See [preprocessing notes](Preprocessing%20README.md) for input names and the original survey workflow.
 
 ## Setup
 
@@ -15,8 +19,8 @@ execute:
 #| message: false
 #| warning: false
 
-if (!require("pacman")) install.packages("pacman")
-pacman::p_load(tidyverse, mclust, cluster, factoextra, e1071, dbscan, fpc)
+pacman::p_load(tidyverse, mclust, cluster, factoextra, e1071, dbscan, fpc,
+               install = FALSE, update = FALSE)
 
 set.seed(2500)
 ```
@@ -26,7 +30,30 @@ set.seed(2500)
 ```{r}
 #| label: load-data
 
-load("data/processed/clean_data.rda")
+# Keep historical file names distinct and never overwrite a saved partition.
+input_path <- Sys.getenv("BAM_INPUT", unset = "")
+if (!nzchar(input_path)) {
+  candidates <- file.path("data", "processed",
+                          c("lns_with_clusters_k4.rda", "lns_clean.rda", "clean_data.rda"))
+  available <- candidates[file.exists(candidates)]
+  if (length(available) != 1L) {
+    stop("Provide one authorized processed input or set BAM_INPUT. See Preprocessing README.md.")
+  }
+  input_path <- available[[1L]]
+}
+input_env <- new.env(parent = emptyenv())
+objects <- load(input_path, envir = input_env)
+data_names <- intersect(objects, c("lns_subset", "lns_clean"))
+if (length(data_names) != 1L) stop("Expected one lns_subset or lns_clean object.")
+lns_subset <- input_env[[data_names[[1L]]]]
+if (!is.data.frame(lns_subset) || nrow(lns_subset) != 4785L) {
+  stop("Expected the 4,785-case analytical sample.")
+}
+cat("Input:", basename(input_path), "\n")
+if ("cluster_assignment_k4" %in% names(lns_subset)) {
+  cat("Saved partition counts, before refitting:\n")
+  print(table(lns_subset$cluster_assignment_k4))
+}
 
 cat("Dataset dimensions:", dim(lns_subset)[1], "rows,", dim(lns_subset)[2], "columns\n")
 ```
@@ -38,8 +65,11 @@ cat("Dataset dimensions:", dim(lns_subset)[1], "rows,", dim(lns_subset)[2], "col
 
 VARS5 <- c("AMERICAN", "CULTURAL_IDENTITY", "KEEPSPAN", "DISTINCT", "LEARNENG")
 
+stopifnot(all(VARS5 %in% names(lns_subset)),
+          all(vapply(lns_subset[VARS5], is.numeric, logical(1))),
+          all(is.finite(as.matrix(lns_subset[VARS5]))))
 clust_data <- lns_subset %>%
-  select(all_of(VARS5)) %>%
+  dplyr::select(all_of(VARS5)) %>%
   drop_na() %>%
   scale() %>%
   as.data.frame()
@@ -475,9 +505,9 @@ ggplot(all_means_long, aes(x = Variable, y = Label, fill = Mean)) +
 
 cat("=== COMPARATIVE CLUSTER ANALYSIS SUMMARY ===\n\n")
 
-cat("1. GMM (EEV) k=4 REPLICATION:\n")
+cat("1. GMM (EEV) k=4 REFIT:\n")
 cat("   Cluster sizes:", gmm_sizes[[3]], "\n")
-cat("   Expected:      433 705 378 3269\n\n")
+cat("   Historical counts: 433 705 378 3269 (labels can permute)\n\n")
 
 cat("2. SILHOUETTE RANKING at k=4:\n")
 k4_sil_rank <- c(km_sil[3], gmm_sil[3], hc_sil[3])
@@ -488,30 +518,6 @@ cat("\n3. CALINSKI-HARABASZ RANKING at k=4:\n")
 k4_ch_rank <- c(km_ch[3], gmm_ch[3], hc_ch[3])
 names(k4_ch_rank) <- c("K-Means", "GMM (EEV)", "Hierarchical")
 print(sort(k4_ch_rank, decreasing = TRUE))
-
-cat("\n4. DBSCAN FINDING:\n")
-cat("   Does not converge to k=4. Rules out density-based structure.\n")
-
-cat("\n5. FUZZY C-MEANS FINDING:\n")
-cat("   Produces near-equal cluster sizes. Does not match other solutions.\n")
-cat("   Low FPC suggests boundaries are not well-defined for fuzzy approach.\n")
 ```
 
-```{r}
-# K-Means k=4 cluster labels
-# KM-C1 (n=670): Culture-Affirming (lowest AMERICAN)
-# KM-C2 (n=415): Demicultural (lowest LEARNENG)
-# KM-C3 (n=2897): Bicultural
-# KM-C4 (n=803): Assimilationist (lowest DISTINCT)
-
-lns$acculturation_orientation <- case_when(
-  kmeans_k4$cluster == 1 ~ "Culture-Affirming",
-  kmeans_k4$cluster == 2 ~ "Demicultural",
-  kmeans_k4$cluster == 3 ~ "Bicultural",
-  kmeans_k4$cluster == 4 ~ "Assimilationist"
-)
-
-# Save
-save(lns, file = "lns_with_clusters_k4.rda")
-```
-
+The DBSCAN and fuzzy c-means diagnostics above describe the supplied input. Cluster numbers can change with initialization and software versions. This report leaves no respondent-level files on disk beyond the supplied input.
